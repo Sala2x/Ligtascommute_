@@ -1,0 +1,9 @@
+{
+  "name": "bridge",
+  "version": "1.0.0",
+  "type": "module",   
+  "dependencies": {
+    "serialport": "^12.0.0",
+    "axios": "^1.7.0"
+  }
+}

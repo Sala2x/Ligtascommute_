@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/* ========= Enums ========= */
+enum Role {
+  ADMIN
+  DRIVER
+}
+
+enum DriverStatus {
+  ACTIVE
+  DEACTIVATED
+}
+
+enum VehicleType {
+  AIRCON
+  NON_AIRCON
+}
+
+enum ReportType {
+  RECKLESS_DRIVING
+  OVERLOADING
+  VEHICLE_BREAKDOWN
+  EMERGENCY
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+/* ========= Core auth/user ========= */
+model User {
+  id         Int       @id @default(autoincrement())
+  role       Role
+  email      String?   @unique
+  phone      String?   @unique
+  password   String                // hashed
+  fullName   String
+  address    String?
+  profileUrl String?               // avatar/profile photo URL
+  birthdate  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  // 1:1 profiles (only one should exist based on role)
+  admin      Admin?
+  driver     Driver?
+
+  // authored items
+  feedbacks  Feedback[]           @relation("FeedbackAuthor")
+  reports    Report[]             @relation("ReportAuthor")
+}
+
+/* ========= Profiles ========= */
+model Admin {
+  id        Int   @id @default(autoincrement())
+  userId    Int   @unique
+  user      User  @relation(fields: [userId], references: [id])
+
+  // extend here for admin-only fields if needed later
+}
+
+model Driver {
+  id            Int           @id @default(autoincrement())
+  userId        Int           @unique
+  status        DriverStatus  @default(ACTIVE)
+  route         String?
+  driverLicense String?
+  vehicleType   VehicleType   @default(NON_AIRCON)
+  busNumber     String?       @unique
+  plateNumber   String?       @unique
+
+  user          User          @relation(fields: [userId], references: [id])
+  feedbacks     Feedback[]
+  reports       Report[]
+}
+
+model Counter {
+  key   String @id   // e.g. "BUS_AIRCON", "BUS_NON_AIRCON", "PLATE_AIRCON", "PLATE_NON_AIRCON"
+  value Int
+}
+
+/* ========= Content ========= */
+model Feedback {
+  id           Int      @id @default(autoincrement())
+  driverId     Int
+  createdById  Int                    // usually an Admin user
+  rating       Int                    // 1..5
+  comment      String?
+  createdAt    DateTime @default(now())
+
+  driver       Driver   @relation(fields: [driverId], references: [id])
+  createdBy    User     @relation("FeedbackAuthor", fields: [createdById], references: [id])
+
+  @@index([driverId])
+  @@index([createdById])
+}
+
+model Report {
+  id           Int          @id @default(autoincrement())
+  driverId     Int
+  createdById  Int                    // can be Admin or Driver user
+  type         ReportType
+  status       ReportStatus @default(OPEN)
+  note         String?
+  // Optional quick location snapshot when reported
+  latitude     Float?
+  longitude    Float?
+  createdAt    DateTime     @default(now())
+  resolvedAt   DateTime?
+
+  driver       Driver       @relation(fields: [driverId], references: [id])
+  createdBy    User         @relation("ReportAuthor", fields: [createdById], references: [id])
+
+  @@index([driverId])
+  @@index([createdById])
+  @@index([status])
+}
